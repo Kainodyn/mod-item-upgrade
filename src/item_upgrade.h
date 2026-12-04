@@ -5,6 +5,7 @@
 #ifndef _ITEM_UPGRADE_H_
 #define _ITEM_UPGRADE_H_
 
+#include <map>
 #include <vector>
 #include "Player.h"
 #include "item_upgrade_config.h"
@@ -373,9 +374,10 @@ public:
     static Item* FindItemForAddon(Player* player, uint8 container, uint8 slot);
     // Lines describing the item, one per statistic and per weapon upgrade.
     std::vector<std::string> DescribeItemForAddon(Player* player, Item* item) const;
-    // Buys the next rank of every target at once, for the sum of their costs:
+    // Buys the chosen number of ranks of every target (stat type -> ranks,
+    // weapon damage and speed ranks) at once, for the sum of their costs:
     // all of them or none. Returns the id of the text to show the player.
-    uint32 UpgradeForAddon(Player* player, Item* item, const std::vector<uint32>& statTypes, bool damage, bool speed);
+    uint32 UpgradeForAddon(Player* player, Item* item, const std::map<uint32, uint16>& statRanks, uint16 damageRanks, uint16 speedRanks);
     uint16 MaxRankForStat(uint32 statType) const;
 };
 

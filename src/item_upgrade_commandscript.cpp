@@ -229,7 +229,8 @@ private:
         return true;
     }
 
-    // targets: stat types and/or "dmg" / "spd", separated by commas ("7,32,dmg").
+    // targets: stat types and/or "dmg" / "spd", separated by commas, each with
+    // ":<ranks>" to buy several ranks at once ("7:5,32,dmg:2"; none = 1 rank).
     static bool HandleUpgradeCommand(ChatHandler* handler, uint8 container, uint8 slot, uint32 itemGuid, std::string_view targets)
     {
         if (!CheckWindowCall(handler))
@@ -241,22 +242,34 @@ private:
         if (!item || item->GetGUID().GetCounter() != itemGuid)
             return Refuse(handler, IU_TEXT_ITEM_GONE);
 
-        std::set<uint32> statTypes;
-        bool damage = false;
-        bool speed = false;
+        std::map<uint32, uint16> statRanks;
+        uint16 damageRanks = 0;
+        uint16 speedRanks = 0;
         for (std::string_view target : Acore::Tokenize(targets, ',', false))
         {
+            uint16 count = 1;
+            std::size_t colon = target.find(':');
+            if (colon != std::string_view::npos)
+            {
+                Optional<uint16> ranks = Acore::StringTo<uint16>(target.substr(colon + 1));
+                if (!ranks || *ranks == 0)
+                    return Refuse(handler, IU_TEXT_UNAVAILABLE);
+
+                count = *ranks;
+                target = target.substr(0, colon);
+            }
+
             if (target == "dmg")
-                damage = true;
+                damageRanks = count;
             else if (target == "spd")
-                speed = true;
+                speedRanks = count;
             else if (Optional<uint32> statType = Acore::StringTo<uint32>(target))
-                statTypes.insert(*statType);
+                statRanks[*statType] = count;
             else
                 return Refuse(handler, IU_TEXT_UNAVAILABLE);
         }
 
-        uint32 result = sItemUpgrade->UpgradeForAddon(player, item, std::vector<uint32>(statTypes.begin(), statTypes.end()), damage, speed);
+        uint32 result = sItemUpgrade->UpgradeForAddon(player, item, statRanks, damageRanks, speedRanks);
         if (result != IU_TEXT_SUCCESS)
             return Refuse(handler, result);
 

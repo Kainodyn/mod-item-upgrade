@@ -109,7 +109,7 @@ local L = setmetatable({
 local RC = {
     LARGEUR = 640, CARTE_H = 84, EQUIP_H = 46, LIGNE_H = 42, COUT_H = 72, PIED_H = 54,
     ECART = 8, ICONE = 30, ICONE_OBJET = 40, ICONE_EQUIP = 28, ICONE_JETON = 28, BARRE_H = 16,
-    NOM_W = 196, COCHE = 24,
+    NOM_W = 196, COCHE = 24, PAS = 16,
     -- Retraits du contenu par rapport à la boîte de dialogue (charte Attriboost).
     INSET_G = 20, INSET_H = 38, INSET_D = 20, INSET_B = 20,
     BORDURE_DIALOGUE = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -443,23 +443,76 @@ function H.Lire(lignes)
         elseif m[1] == "#STAT" then
             local d = { cle = n(2), type = n(2), base = n(3), rang = n(4), max = n(5), actuel = n(6),
                         suivant = n(7), pct = n(8), refuse = n(9) == 1, inactif = n(10) == 1,
-                        cout = H.LireCout(m[11]) }
-            d.detail = d.suivant >= 0 and string.format("%d → %d  (+%d)", d.actuel, d.suivant, d.suivant - d.actuel)
-                       or tostring(d.actuel)
+                        cout = H.LireCout(m[11]), etapes = {} }
+            d.texteActuel = tostring(d.actuel)
+            if d.suivant >= 0 then d.etapes[1] = { valeur = d.suivant, pct = d.pct, cout = d.cout } end
             table.insert(r.donnees, d)
         elseif m[1] == "#DMG" then
-            local d = { cle = "dmg", rang = n(2), max = n(3), pct = n(5), cout = H.LireCout(m[12]) }
-            local actuel = m[8] .. " - " .. m[9]
-            d.detail = n(10) >= 0 and (actuel .. "  →  " .. m[10] .. " - " .. m[11]) or actuel
+            local d = { cle = "dmg", rang = n(2), max = n(3), pct = n(5), cout = H.LireCout(m[12]), etapes = {} }
+            d.texteActuel = m[8] .. " - " .. m[9]
+            if n(10) >= 0 then d.etapes[1] = { valeur = m[10] .. " - " .. m[11], pct = d.pct, cout = d.cout } end
             table.insert(r.donnees, d)
         elseif m[1] == "#SPD" then
-            local d = { cle = "spd", rang = n(2), max = n(3), pct = n(5), cout = H.LireCout(m[9]) }
-            local actuel = H.Secondes(n(7))
-            d.detail = n(8) >= 0 and (actuel .. "  →  " .. H.Secondes(n(8))) or actuel
+            local d = { cle = "spd", rang = n(2), max = n(3), pct = n(5), cout = H.LireCout(m[9]), etapes = {} }
+            d.texteActuel = H.Secondes(n(7))
+            if n(8) >= 0 then d.etapes[1] = { valeur = H.Secondes(n(8)), pct = d.pct, cout = d.cout } end
             table.insert(r.donnees, d)
+        elseif m[1] == "#RANKS" then
+            H.LireRangs(r.donnees[#r.donnees], m[2], n(3), m[4])
         end
     end
     return r
+end
+
+-- « #RANKS clé premier a;b;c » : les rangs restant à acheter, à partir de
+-- `premier`, pour la ligne lue juste avant. etapes[k] = le rang actuel + k.
+--   statistique : valeur/pct/coût   dégâts : min/max/pct/coût   vitesse : délai/pct/coût
+function H.LireRangs(d, cle, premier, liste)
+    if not d or tostring(d.cle) ~= cle or not premier or not liste then return end
+    local k = premier - d.rang
+    for morceau in liste:gmatch("[^;]+") do
+        local c = {}
+        for champ in morceau:gmatch("[^/]+") do table.insert(c, champ) end
+        local e
+        if d.cle == "dmg" then
+            e = { valeur = c[1] .. " - " .. c[2], pct = tonumber(c[3]), cout = H.LireCout(c[4]) }
+        elseif d.cle == "spd" then
+            e = { valeur = H.Secondes(tonumber(c[1])), pct = tonumber(c[2]), cout = H.LireCout(c[3]) }
+        else
+            e = { valeur = tonumber(c[1]), pct = tonumber(c[2]), cout = H.LireCout(c[3]) }
+        end
+        if k >= 1 then d.etapes[k] = e end
+        k = k + 1
+    end
+end
+
+-- Nombre de rangs choisis sur une ligne (0 : aucun), borné par ceux qui restent.
+function H.Choix(d)
+    if not H.Choisissable(d) then return 0 end
+    return math.min(S.selection[d.cle] or 0, #d.etapes)
+end
+
+-- Valeur actuelle, puis celle après `k` rangs (le prochain si k = 0).
+function H.Detail(d, k)
+    local e = d.etapes[math.min(math.max(k or 0, 1), #d.etapes)]
+    if d.rang >= d.max or not e then return d.texteActuel end
+    if type(e.valeur) == "number" then
+        return string.format("%d -> %d  (+%d)", d.actuel, e.valeur, e.valeur - d.actuel)
+    end
+    return d.texteActuel .. "  ->  " .. e.valeur
+end
+
+-- Coût des `k` prochains rangs d'une ligne, additionnés.
+function H.CoutRangs(d, k)
+    local c = { c = 0, h = 0, a = 0, o = {} }
+    for i = 1, k do
+        local e = d.etapes[i]
+        if e then
+            c.c, c.h, c.a = c.c + e.cout.c, c.h + e.cout.h, c.a + e.cout.a
+            for _, o in ipairs(e.cout.o) do table.insert(c.o, { o[1], o[2] }) end
+        end
+    end
+    return c
 end
 
 -- Texte d'un refus : celui du module par son numéro, sinon la ligne du cœur.
@@ -469,7 +522,7 @@ end
 
 -- Une ligne se coche si elle a un prochain rang que l'objet accepte.
 function H.Choisissable(d)
-    return d.rang < d.max and not d.refuse
+    return d.rang < d.max and not d.refuse and #d.etapes > 0
 end
 
 function H.Nom(d)
@@ -543,14 +596,16 @@ end
 function H.CoutSelection()
     local total = { c = 0, h = 0, a = 0, o = {}, n = 0 }
     for _, d in ipairs(S.donnees) do
-        if S.selection[d.cle] and H.Choisissable(d) then
-            total.c = total.c + d.cout.c
-            total.h = total.h + d.cout.h
-            total.a = total.a + d.cout.a
-            for _, o in ipairs(d.cout.o) do
+        local k = H.Choix(d)
+        if k > 0 then
+            local c = H.CoutRangs(d, k)
+            total.c = total.c + c.c
+            total.h = total.h + c.h
+            total.a = total.a + c.a
+            for _, o in ipairs(c.o) do
                 total.o[o[1]] = (total.o[o[1]] or 0) + o[2]
             end
-            total.n = total.n + 1
+            total.n = total.n + k
         end
     end
     return total
@@ -589,12 +644,14 @@ end
 function H.InfobulleLigne(proprio, d)
     GameTooltip:SetOwner(proprio, "ANCHOR_RIGHT")
     GameTooltip:AddLine(H.Nom(d), 1, 0.82, 0)
-    if d.rang < d.max then
-        GameTooltip:AddLine(d.detail, 1, 1, 1)
-        GameTooltip:AddLine(Remplir(L.prochain, d.rang + 1, H.Pct(d.pct)), 1, 1, 1)
-        local c = d.cout
+    local k = math.max(H.Choix(d), 1)
+    local e = d.etapes[k]
+    if d.rang < d.max and e then
+        GameTooltip:AddLine(H.Detail(d, k), 1, 1, 1)
+        GameTooltip:AddLine(Remplir(L.prochain, d.rang + k, H.Pct(e.pct)), 1, 1, 1)
+        local c = H.CoutRangs(d, k)
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(L.coutRang, 1, 0.82, 0)
+        GameTooltip:AddLine(Remplir(L.coutRang, k), 1, 0.82, 0)
         if c.c == 0 and c.h == 0 and c.a == 0 and #c.o == 0 then
             GameTooltip:AddLine(L.gratuit, 0.2, 0.75, 0.2)
         end
@@ -612,8 +669,11 @@ function H.InfobulleLigne(proprio, d)
         else
             GameTooltip:AddLine(L.aideLigne, 0.7, 0.7, 0.7)
         end
+    elseif d.rang >= d.max then
+        GameTooltip:AddLine(d.texteActuel .. "  ·  " .. L.rangMax, 1, 1, 1)
     else
-        GameTooltip:AddLine(d.detail .. "  ·  " .. L.rangMax, 1, 1, 1)
+        GameTooltip:AddLine(d.texteActuel, 1, 1, 1)
+        GameTooltip:AddLine(L.refuse, 1, 0.3, 0.3)
     end
     if d.inactif then
         GameTooltip:AddLine(L.inactif, 1, 0.3, 0.3)
@@ -692,18 +752,19 @@ function H.RendreLigne(l, d)
     l.icone:SetTexture(H.Icone(d))
     l.nom:SetText(H.Nom(d))
     local plein = d.rang >= d.max
-    local sel = S.selection[d.cle] and H.Choisissable(d)
+    local k = H.Choix(d)
+    local sel = k > 0
     if plein then
-        l.detail:SetText(d.detail .. "  ·  " .. L.rangMax)
+        l.detail:SetText(d.texteActuel .. "  ·  " .. L.rangMax)
     else
-        l.detail:SetText(d.detail)
+        l.detail:SetText(H.Detail(d, k))
     end
     l.barre:SetMinMaxValues(0, d.max)
     l.barreAttente:SetMinMaxValues(0, d.max)
     l.cible = d.rang
-    l.attente = sel and 1 or 0
+    l.attente = k
     if sel then
-        l.valeur:SetText(string.format("%d |cffffffcc(+1)|r / %d", d.rang, d.max))
+        l.valeur:SetText(string.format("%d |cffffffcc(+%d)|r / %d", d.rang, k, d.max))
     else
         l.valeur:SetText(string.format("%d / %d", d.rang, d.max))
     end
@@ -712,9 +773,14 @@ function H.RendreLigne(l, d)
     if H.Choisissable(d) then
         l.coche:Show()
         l.coche:SetChecked(sel and 1 or nil)
+        l.moins:Show(); l.plus:Show()
+        H.Actif(l.moins, k > 0)
+        H.Actif(l.plus, k < #d.etapes)
     else
         l.coche:Hide()
+        l.moins:Hide(); l.plus:Hide()
     end
+    if GameTooltip:IsOwned(l) then H.InfobulleLigne(l, d) end
     S.anim = true
 end
 
@@ -830,13 +896,13 @@ function H.Appliquer(r)
     else
         S.objet, S.donnees = { refus = H.TexteRefus(r) }, {}
     end
-    -- Une coche sans prochain rang disparaît.
+    -- Un choix sans rang restant disparaît, un choix trop grand se réduit.
     for cle in pairs(S.selection) do
-        local garde = false
+        local garde = 0
         for _, d in ipairs(S.donnees) do
-            if d.cle == cle and H.Choisissable(d) then garde = true end
+            if d.cle == cle and H.Choisissable(d) then garde = math.min(S.selection[cle], #d.etapes) end
         end
-        if not garde then S.selection[cle] = nil end
+        S.selection[cle] = garde > 0 and garde or nil
     end
     H.Rendre()
 end
@@ -866,18 +932,34 @@ function H.Refuser(texte)
     UIErrorsFrame:AddMessage(texte, 1, 0.1, 0.1)
 end
 
+-- Clic : un rang ou aucun.
 function H.Basculer(cle)
     for _, d in ipairs(S.donnees) do
         if d.cle == cle and H.Choisissable(d) then
-            S.selection[cle] = not S.selection[cle] or nil
+            S.selection[cle] = (H.Choix(d) == 0) and 1 or nil
         end
     end
     H.Rendre()
 end
 
+-- Nombre de rangs d'une ligne : `k` rangs (borné à ceux qui restent), ou
+-- `delta` de plus ou de moins.
+function H.Fixer(cle, k, delta)
+    for _, d in ipairs(S.donnees) do
+        if d.cle == cle and H.Choisissable(d) then
+            local avant = H.Choix(d)
+            local apres = math.max(0, math.min(k or (avant + delta), #d.etapes))
+            if apres ~= avant then
+                S.selection[cle] = apres > 0 and apres or nil
+                H.Rendre()
+            end
+        end
+    end
+end
+
 function H.Tout()
     for _, d in ipairs(S.donnees) do
-        if H.Choisissable(d) then S.selection[d.cle] = true end
+        if H.Choisissable(d) and H.Choix(d) == 0 then S.selection[d.cle] = 1 end
     end
     H.Rendre()
 end
@@ -889,10 +971,12 @@ end
 
 function H.Ameliorer()
     if not S.lieu or not S.objet or not S.objet.guid or S.attente then return end
-    local cibles = {}
+    local cibles, rangs = {}, 0
     for _, d in ipairs(S.donnees) do
-        if S.selection[d.cle] and H.Choisissable(d) then
-            table.insert(cibles, tostring(d.cle))
+        local k = H.Choix(d)
+        if k > 0 then
+            table.insert(cibles, tostring(d.cle) .. ":" .. k)
+            rangs = rangs + k
         end
     end
     if #cibles == 0 then return end
@@ -905,7 +989,7 @@ function H.Ameliorer()
         local r = H.Lire(lignes)
         if r.ok then
             S.selection = {}
-            H.Succes(#cibles)
+            H.Succes(rangs)
         else
             H.Refuser(H.TexteRefus(r))
         end
@@ -1089,10 +1173,34 @@ function H.Ligne(parent, index)
     l.coche:SetPoint("RIGHT", -8, 0)
     l.coche:SetScript("OnClick", function() if l.donnee then H.Basculer(l.donnee.cle) end end)
 
+    -- + et - : un rang de plus ou de moins ; Maj-clic : tous ou aucun.
+    local function pas(bouton, sens, texture)
+        local b = CreateFrame("Button", nil, l)
+        b:SetWidth(RC.PAS); b:SetHeight(RC.PAS)
+        b:SetNormalTexture(texture .. "-Up")
+        b:SetPushedTexture(texture .. "-Down")
+        b:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
+        b:SetScript("OnClick", function()
+            if not l.donnee then return end
+            if IsShiftKeyDown() then
+                H.Fixer(l.donnee.cle, sens > 0 and #l.donnee.etapes or 0)
+            else
+                H.Fixer(l.donnee.cle, nil, sens)
+            end
+        end)
+        b:SetScript("OnEnter", function() if l.donnee then H.InfobulleLigne(l, l.donnee) end end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
+    l.plus = pas(l, 1, "Interface\\Buttons\\UI-PlusButton")
+    l.plus:SetPoint("RIGHT", l.coche, "LEFT", -4, 0)
+    l.moins = pas(l, -1, "Interface\\Buttons\\UI-MinusButton")
+    l.moins:SetPoint("RIGHT", l.plus, "LEFT", -4, 0)
+
     local fondBarre = CreateFrame("Frame", nil, l)
     fondBarre:SetHeight(RC.BARRE_H)
     fondBarre:SetPoint("LEFT", l.nom, "RIGHT", 12, -6)
-    fondBarre:SetPoint("RIGHT", l.coche, "LEFT", -14, 0)
+    fondBarre:SetPoint("RIGHT", l.moins, "LEFT", -12, 0)
     local fond = fondBarre:CreateTexture(nil, "BACKGROUND")
     fond:SetTexture(RC.BLANC); fond:SetAllPoints()
     fond:SetVertexColor(unpack(RC.FOND_BARRE))
@@ -1117,7 +1225,35 @@ function H.Ligne(parent, index)
     liseret:SetAllPoints()
     liseret:SetTexCoord(unpack(RC.BARRE_BORDURE_COORDS))
 
+    -- La barre se tire : le rang sous le curseur devient le rang visé.
+    local function viser()
+        local d = l.donnee
+        if not d or not H.Choisissable(d) then return end
+        local gauche, largeur = fondBarre:GetLeft(), fondBarre:GetWidth()
+        if not gauche or largeur <= 0 then return end
+        local x = GetCursorPosition() / fondBarre:GetEffectiveScale()
+        local rang = math.floor((x - gauche) / largeur * d.max + 0.5)
+        H.Fixer(d.cle, rang - d.rang)
+    end
+    fondBarre:EnableMouse(true)
+    fondBarre:SetScript("OnMouseDown", function(self, bouton)
+        if bouton == "LeftButton" then self.tire = true; viser() end
+    end)
+    fondBarre:SetScript("OnMouseUp", function(self) self.tire = false end)
+    fondBarre:SetScript("OnHide", function(self) self.tire = false end)
+    fondBarre:SetScript("OnUpdate", function(self) if self.tire then viser() end end)
+    fondBarre:SetScript("OnEnter", function() if l.donnee then H.InfobulleLigne(l, l.donnee) end end)
+    fondBarre:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    fondBarre:EnableMouseWheel(true)
+    fondBarre:SetScript("OnMouseWheel", function(_, sens)
+        if l.donnee then H.Fixer(l.donnee.cle, nil, sens > 0 and 1 or -1) end
+    end)
+
     l:SetScript("OnClick", function() if l.donnee then H.Basculer(l.donnee.cle) end end)
+    l:EnableMouseWheel(true)
+    l:SetScript("OnMouseWheel", function(self, sens)
+        if self.donnee then H.Fixer(self.donnee.cle, nil, sens > 0 and 1 or -1) end
+    end)
     l:SetScript("OnEnter", function(self)
         if self.donnee then H.InfobulleLigne(self, self.donnee) end
     end)
@@ -2366,18 +2502,19 @@ function FUI.RemplirLigne(l, d)
     local St = NC.stat
     l.donnee = d
     local choisissable = H.Choisissable(d)
-    local sel = S.selection[d.cle] and choisissable
+    local k = H.Choix(d)
+    local sel = k > 0
     local plein = d.rang >= d.max
     l.nom:SetText(H.Nom(d))
     local terne = plein or d.refuse
     l.nom:SetTextColor(terne and 0.6 or 1, terne and 0.6 or 1, terne and 0.6 or 1)
-    l.detail:SetText(plein and (d.detail .. "  ·  " .. L.rangMax) or d.detail)
+    l.detail:SetText(plein and (d.texteActuel .. "  ·  " .. L.rangMax) or H.Detail(d, k))
     if choisissable then l.case:Show() else l.case:Hide() end
     if sel then l.case.coche:Show() else l.case.coche:Hide() end
     FUI.Remplir(l.barre.rempli, d.rang / d.max, St.barre[1])
-    FUI.Remplir(l.barre.attente, sel and (d.rang + 1) / d.max or 0, St.barre[1])
+    FUI.Remplir(l.barre.attente, sel and (d.rang + k) / d.max or 0, St.barre[1])
     if sel then
-        l.barre.texte:SetText(string.format("%d (|cff20ff20+1|r) / %d", d.rang, d.max))
+        l.barre.texte:SetText(string.format("%d (|cff20ff20+%d|r) / %d", d.rang, k, d.max))
     else
         l.barre.texte:SetText(string.format("%d / %d", d.rang, d.max))
     end

@@ -1900,7 +1900,12 @@ uint32 ItemUpgrade::CalculateItemLevelPrice(const Item* item, uint16 rank, uint1
 
     // All ranks together: goldAtMaxItemLevel x (item level / max item level) ^ exponent.
     double maxItemLevel = double(std::max<int32>(1, GetIntConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING_MAX_ITEM_LEVEL)));
-    double itemLevel = std::clamp(double(item->GetTemplate()->ItemLevel), 1.0, maxItemLevel);
+    // The owner's level is a floor, so low gear does not stay almost free (PlayerLevelFloor).
+    double itemLevel = double(item->GetTemplate()->ItemLevel);
+    if (GetBoolConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING_PLAYER_LEVEL))
+        if (Player* owner = item->GetOwner())
+            itemLevel = std::max(itemLevel, double(owner->GetLevel()));
+    itemLevel = std::clamp(itemLevel, 1.0, maxItemLevel);
     double total = double(goldAtMaxItemLevel) * COPPER_PER_GOLD * std::pow(itemLevel / maxItemLevel, double(GetFloatConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING_EXPONENT)));
 
     // Each rank costs RankGrowth % more than the one before, and the ranks add up to the total.

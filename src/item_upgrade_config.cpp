@@ -68,6 +68,7 @@ void ItemUpgradeConfig::Initialize()
 
     // Gold prices from the item level (NamdalNode). Negative or absurd values fall back to the defaults.
     boolConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING] = sConfigMgr->GetOption<bool>("ItemUpgrade.ItemLevelPricing", true);
+    boolConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_PLAYER_LEVEL] = sConfigMgr->GetOption<bool>("ItemUpgrade.ItemLevelPricing.PlayerLevelFloor", true);
     intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MAX_ITEM_LEVEL] = sConfigMgr->GetOption<int32>("ItemUpgrade.ItemLevelPricing.MaxItemLevel", 284);
     if (intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MAX_ITEM_LEVEL] < 1)
         intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MAX_ITEM_LEVEL] = 284;
@@ -80,7 +81,7 @@ void ItemUpgradeConfig::Initialize()
     intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_SPEED_GOLD] = sConfigMgr->GetOption<int32>("ItemUpgrade.ItemLevelPricing.WeaponSpeedGold", 15000);
     if (intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_SPEED_GOLD] < 0 || intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_SPEED_GOLD] > MAX_MONEY_AMOUNT / 10000)
         intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_SPEED_GOLD] = 15000;
-    intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MIN_COPPER] = sConfigMgr->GetOption<int32>("ItemUpgrade.ItemLevelPricing.MinCopper", 100);
+    intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MIN_COPPER] = sConfigMgr->GetOption<int32>("ItemUpgrade.ItemLevelPricing.MinCopper", 1);
     if (intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MIN_COPPER] < 0)
         intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MIN_COPPER] = 0;
     floatConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_EXPONENT] = sConfigMgr->GetOption<float>("ItemUpgrade.ItemLevelPricing.Exponent", 2.0f);

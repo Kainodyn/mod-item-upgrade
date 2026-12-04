@@ -269,6 +269,18 @@ ItemUpgrade.UpgradeWeaponSpeedMoney = 30000000
 ItemUpgrade.ItemLevelPricing = 1
 
 #
+#    ItemUpgrade.ItemLevelPricing.PlayerLevelFloor
+#        Description: Prices an item at least at the level of the player who owns it, so
+#                     low gear (starting items have item level 1) does not stay almost free
+#                     for a higher level player. Gear above the player's level keeps its
+#                     own item level.
+#        Default:     1 - Enabled (price item level = max(item level, player level))
+#                     0 - Disabled (the item level alone)
+#
+
+ItemUpgrade.ItemLevelPricing.PlayerLevelFloor = 1
+
+#
 #    ItemUpgrade.ItemLevelPricing.MaxItemLevel
 #        Description: The item level that pays the full price. Higher item levels pay the same.
 #        Default:     284 (the highest item level of the game's gear)
@@ -315,7 +327,7 @@ ItemUpgrade.ItemLevelPricing.RankGrowth = 5.0
 #
 #    ItemUpgrade.ItemLevelPricing.MinCopper
 #        Description: The lowest price of a rank, in copper.
-#        Default:     100 (1 silver)
+#        Default:     1
 #
 
-ItemUpgrade.ItemLevelPricing.MinCopper = 100
+ItemUpgrade.ItemLevelPricing.MinCopper = 1

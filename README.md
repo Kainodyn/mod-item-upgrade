@@ -15,6 +15,12 @@ This branch changes two things against `main`:
   than the one before. The weapon tracks work the same way from `WeaponDamageGold` and
   `WeaponSpeedGold`. Everything is set in `mod_item_upgrade.conf` under
   `ItemUpgrade.ItemLevelPricing`; `ItemUpgrade.ItemLevelPricing = 0` brings back the table prices.
+- **Player level as a floor.** An item is priced at least at its owner's level
+  (`ItemUpgrade.ItemLevelPricing.PlayerLevelFloor`), so starting gear at item level 1 does not stay
+  almost free. The lowest price of a rank is 1 copper (`MinCopper`).
+- **Several ranks in one purchase.** Each line of the window has +/-, the mouse wheel and a bar to
+  drag; the cost shown is the sum of the chosen ranks, and the server takes them all or none
+  (`.item_upgrade upgrade ... 7:5,dmg:2`, lines `#RANKS` in `item_upgrade_addon.cpp`).
 
 | Item level | Rank 1 | Ranks 1-3 | Rank 20 | All 20 ranks |
 |---|---|---|---|---|

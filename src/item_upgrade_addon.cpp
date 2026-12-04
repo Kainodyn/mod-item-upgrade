@@ -11,13 +11,24 @@
  *   #STAT <type> <base> <rank> <max rank> <current> <next|-1> <next %|-1> <refused 0/1> <inactive 0/1> <cost>
  *   #DMG  <rank> <max rank> <current %> <next %|-1> <base min> <base max> <min> <max> <next min|-1> <next max|-1> <cost>
  *   #SPD  <rank> <max rank> <current %> <next %|-1> <base delay> <delay> <next delay|-1> <cost>
+ *   #RANKS <stat type|dmg|spd> <first rank> <rank>;<rank>;...
  *   #END
  * <cost> is the cost of the next rank: "-" when free or at the last rank,
  * otherwise "type:value[:count]" joined by ",", type as in
  * mod_item_upgrade_stats_req (1 copper, 2 honor, 3 arena points, 4 item).
+ *
+ * #RANKS follow the line they belong to and list every rank still to buy,
+ * from the next one up to the last the item accepts, so the window can buy
+ * several at once and show the total. A rank is, by its line:
+ *   stat:   <value>/<pct>/<cost>
+ *   damage: <min>/<max>/<pct>/<cost>
+ *   speed:  <delay>/<pct>/<cost>
+ * A long list is split over several #RANKS lines (an addon message holds
+ * about 250 characters), each giving the rank it starts at.
  */
 
 #include <cmath>
+#include <map>
 #include "Player.h"
 #include "Bag.h"
 #include "item_upgrade.h"
@@ -76,6 +87,53 @@ namespace
     std::string Pct(float pct)
     {
         return ItemUpgrade::FormatFloat(pct);
+    }
+
+    // The ranks still to buy for a stat, in order, up to the first one the item refuses.
+    std::vector<const ItemUpgrade::UpgradeStat*> StatRanksAhead(const ItemUpgrade* iu, uint32 statType, const ItemUpgrade::UpgradeStat* current, const Item* item)
+    {
+        std::vector<const ItemUpgrade::UpgradeStat*> ranks;
+        for (uint16 rank = current ? current->statRank + 1 : 1; const ItemUpgrade::UpgradeStat* next = iu->FindUpgradeStat(statType, rank); ++rank)
+        {
+            if (!iu->CanApplyUpgradeForItem(item, next))
+                break;
+            ranks.push_back(next);
+        }
+        return ranks;
+    }
+
+    // The weapon ranks still to buy, in order.
+    std::vector<const ItemUpgrade::UpgradeStat*> WeaponRanksAhead(const ItemUpgrade* iu, const ItemUpgrade::UpgradeStatContainer& all, const ItemUpgrade::UpgradeStat* current)
+    {
+        std::vector<const ItemUpgrade::UpgradeStat*> ranks;
+        for (const ItemUpgrade::UpgradeStat* next = NextWeaponRank(iu, all, current); next && ranks.size() < all.size(); next = NextWeaponRank(iu, all, next))
+            ranks.push_back(next);
+        return ranks;
+    }
+
+    // "#RANKS <key> <first rank> a;b;c", split so that no line grows too long.
+    void AppendRankLines(std::vector<std::string>& lines, const std::string& key, uint16 firstRank, const std::vector<std::string>& entries)
+    {
+        constexpr std::size_t MAX_LINE = 180;
+        std::string line;
+        uint16 rank = firstRank;
+        for (const std::string& entry : entries)
+        {
+            if (!line.empty() && line.size() + 1 + entry.size() > MAX_LINE)
+            {
+                lines.push_back(line);
+                line.clear();
+            }
+
+            if (line.empty())
+                line = Acore::StringFormat("#RANKS {} {} {}", key, rank, entry);
+            else
+                line += ";" + entry;
+            ++rank;
+        }
+
+        if (!line.empty())
+            lines.push_back(line);
     }
 }
 
@@ -154,6 +212,12 @@ std::vector<std::string> ItemUpgrade::DescribeItemForAddon(Player* player, Item*
                 next && !CanApplyUpgradeForItem(item, next) ? 1 : 0,
                 current && !CanApplyUpgradeForItem(item, current) ? 1 : 0,
                 next ? EncodeCost(this, GetStatCost(next, item)) : "-"));
+
+            std::vector<std::string> entries;
+            for (const UpgradeStat* rank : StatRanksAhead(this, stat.statType, current, item))
+                entries.push_back(Acore::StringFormat("{}/{}/{}", CalculateModPct(base, rank), Pct(rank->statModPct),
+                    EncodeCost(this, GetStatCost(rank, item))));
+            AppendRankLines(lines, std::to_string(stat.statType), current ? current->statRank + 1 : 1, entries);
         }
     }
 
@@ -178,6 +242,15 @@ std::vector<std::string> ItemUpgrade::DescribeItemForAddon(Player* player, Item*
             FormatFloat(cur.first, 0), FormatFloat(cur.second, 0),
             next ? FormatFloat(nxt.first, 0) : "-1", next ? FormatFloat(nxt.second, 0) : "-1",
             next ? EncodeCost(this, GetWeaponCost(next, item, false)) : "-"));
+
+        std::vector<std::string> entries;
+        for (const UpgradeStat* rank : WeaponRanksAhead(this, weaponUpgradeStats, current))
+        {
+            std::pair<float, float> at = upgraded(rank);
+            entries.push_back(Acore::StringFormat("{}/{}/{}/{}", FormatFloat(at.first, 0), FormatFloat(at.second, 0),
+                Pct(rank->statModPct), EncodeCost(this, GetWeaponCost(rank, item, false))));
+        }
+        AppendRankLines(lines, "dmg", current ? current->statRank + 1 : 1, entries);
     }
 
     if (speed)
@@ -192,65 +265,76 @@ std::vector<std::string> ItemUpgrade::DescribeItemForAddon(Player* player, Item*
             baseDelay, current ? CalculatePctDecrease(baseDelay, current->statModPct) : baseDelay,
             next ? int64(CalculatePctDecrease(baseDelay, next->statModPct)) : int64(-1),
             next ? EncodeCost(this, GetWeaponCost(next, item, true)) : "-"));
+
+        std::vector<std::string> entries;
+        for (const UpgradeStat* rank : WeaponRanksAhead(this, weaponSpeedUpgradeStats, current))
+            entries.push_back(Acore::StringFormat("{}/{}/{}", CalculatePctDecrease(baseDelay, rank->statModPct),
+                Pct(rank->statModPct), EncodeCost(this, GetWeaponCost(rank, item, true))));
+        AppendRankLines(lines, "spd", current ? current->statRank + 1 : 1, entries);
     }
 
     lines.push_back("#END");
     return lines;
 }
 
-uint32 ItemUpgrade::UpgradeForAddon(Player* player, Item* item, const std::vector<uint32>& statTypes, bool damage, bool speed)
+uint32 ItemUpgrade::UpgradeForAddon(Player* player, Item* item, const std::map<uint32, uint16>& statRanks, uint16 damageRanks, uint16 speedRanks)
 {
-    if (statTypes.empty() && !damage && !speed)
+    if (statRanks.empty() && !damageRanks && !speedRanks)
         return IU_TEXT_NOTHING_CHOSEN;
 
-    // Every target is checked before anything is taken or written.
+    // Every target is checked before anything is taken or written. A target
+    // buys `count` ranks at once: it pays each of them and lands on the last.
     std::vector<const UpgradeStat*> statUpgrades;
     std::vector<StatRequirementContainer> costs;
-    if (!statTypes.empty())
+    if (!statRanks.empty())
     {
         if (!CanUpgradeStats(this, player, item))
             return IU_TEXT_NOT_UPGRADABLE;
 
         std::vector<_ItemStat> statInfoList = LoadItemStatInfo(item);
-        for (uint32 statType : statTypes)
+        for (const auto& [statType, count] : statRanks)
         {
             if (!IsAllowedStatType(statType) || !GetStatByType(statInfoList, statType))
                 return IU_TEXT_UNAVAILABLE;
 
-            const UpgradeStat* current = FindUpgradeForItem(player, item, statType);
-            const UpgradeStat* next = FindUpgradeStat(statType, current ? current->statRank + 1 : 1);
-            if (!next || !CanApplyUpgradeForItem(item, next))
+            std::vector<const UpgradeStat*> ahead = StatRanksAhead(this, statType, FindUpgradeForItem(player, item, statType), item);
+            if (count == 0 || count > ahead.size())
                 return IU_TEXT_UNAVAILABLE;
 
-            statUpgrades.push_back(next);
-            costs.push_back(GetStatCost(next, item));
+            for (uint16 i = 0; i < count; ++i)
+                costs.push_back(GetStatCost(ahead[i], item));
+            statUpgrades.push_back(ahead[count - 1]);
         }
     }
 
     const UpgradeStat* damageUpgrade = nullptr;
-    if (damage)
+    if (damageRanks)
     {
         if (!CanUpgradeDamage(this, player, item))
             return IU_TEXT_NOT_UPGRADABLE;
 
-        damageUpgrade = NextWeaponRank(this, weaponUpgradeStats, FindUpgradeForWeaponDamage(player, item));
-        if (!damageUpgrade)
+        std::vector<const UpgradeStat*> ahead = WeaponRanksAhead(this, weaponUpgradeStats, FindUpgradeForWeaponDamage(player, item));
+        if (damageRanks > ahead.size())
             return IU_TEXT_UNAVAILABLE;
 
-        costs.push_back(GetWeaponCost(damageUpgrade, item, false));
+        for (uint16 i = 0; i < damageRanks; ++i)
+            costs.push_back(GetWeaponCost(ahead[i], item, false));
+        damageUpgrade = ahead[damageRanks - 1];
     }
 
     const UpgradeStat* speedUpgrade = nullptr;
-    if (speed)
+    if (speedRanks)
     {
         if (!CanUpgradeSpeed(this, player, item))
             return IU_TEXT_NOT_UPGRADABLE;
 
-        speedUpgrade = NextWeaponRank(this, weaponSpeedUpgradeStats, FindUpgradeForWeaponSpeed(player, item));
-        if (!speedUpgrade)
+        std::vector<const UpgradeStat*> ahead = WeaponRanksAhead(this, weaponSpeedUpgradeStats, FindUpgradeForWeaponSpeed(player, item));
+        if (speedRanks > ahead.size())
             return IU_TEXT_UNAVAILABLE;
 
-        costs.push_back(GetWeaponCost(speedUpgrade, item, true));
+        for (uint16 i = 0; i < speedRanks; ++i)
+            costs.push_back(GetWeaponCost(ahead[i], item, true));
+        speedUpgrade = ahead[speedRanks - 1];
     }
 
     TotalCost total = SumRequirements(costs);
