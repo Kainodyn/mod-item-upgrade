@@ -12,8 +12,9 @@ This branch changes two things against `main`:
   tokens (83050-83054) are gone from the database, so the client needs no `Item.dbc` patch.
 - **Gold from the item level.** All ranks of one stat together cost
   `StatGold x (item level / 284) ^ 2`, 10 000 gold at item level 284, and each rank costs 5 % more
-  than the one before. The weapon tracks work the same way from `WeaponDamageGold` and
-  `WeaponSpeedGold`. Everything is set in `mod_item_upgrade.conf` under
+  than the one before. The weapon tracks work the same way from `WeaponDamageGold` (10 000) and
+  `WeaponSpeedGold` (15 000), each in 20 small ranks: damage +1.25 % per rank up to +25 %, swing
+  time -1.5 % per rank down to -30 %. Everything is set in `mod_item_upgrade.conf` under
   `ItemUpgrade.ItemLevelPricing`; `ItemUpgrade.ItemLevelPricing = 0` brings back the table prices.
 - **Player level as a floor.** An item is priced at least at its owner's level
   (`ItemUpgrade.ItemLevelPricing.PlayerLevelFloor`), so starting gear at item level 1 does not stay

@@ -170,7 +170,7 @@ ItemUpgrade.UpgradeWeaponDamage = 1
 #        Only takes effect when ItemUpgrade.UpgradeWeaponDamage is 1
 #
 
-ItemUpgrade.UpgradeWeaponDamagePercents = 5,10,15,20,25
+ItemUpgrade.UpgradeWeaponDamagePercents = 1.25,2.5,3.75,5,6.25,7.5,8.75,10,11.25,12.5,13.75,15,16.25,17.5,18.75,20,21.25,22.5,23.75,25
 
 #
 #    ItemUpgrade.UpgradeWeaponDamageToken
@@ -221,7 +221,7 @@ ItemUpgrade.UpgradeWeaponSpeed = 1
 #        Only takes effect when ItemUpgrade.UpgradeWeaponSpeed is 1
 #
 
-ItemUpgrade.UpgradeWeaponSpeedPercents = 10,15,20,25,30
+ItemUpgrade.UpgradeWeaponSpeedPercents = 1.5,3,4.5,6,7.5,9,10.5,12,13.5,15,16.5,18,19.5,21,22.5,24,25.5,27,28.5,30
 
 #
 #    ItemUpgrade.UpgradeWeaponSpeedToken
@@ -300,10 +300,12 @@ ItemUpgrade.ItemLevelPricing.StatGold = 10000
 #    ItemUpgrade.ItemLevelPricing.WeaponDamageGold
 #    ItemUpgrade.ItemLevelPricing.WeaponSpeedGold
 #        Description: Gold for all weapon damage (speed) ranks together, at MaxItemLevel.
-#        Default:     15000
+#                     NamdalNode: 20 small weapon ranks (damage +1.25 % and speed 1.5 % per
+#                     rank), damage priced like a full stat, speed above it.
+#        Default:     10000 (damage), 15000 (speed)
 #
 
-ItemUpgrade.ItemLevelPricing.WeaponDamageGold = 15000
+ItemUpgrade.ItemLevelPricing.WeaponDamageGold = 10000
 ItemUpgrade.ItemLevelPricing.WeaponSpeedGold = 15000
 
 #
