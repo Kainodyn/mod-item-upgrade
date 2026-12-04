@@ -150,7 +150,7 @@ local RC = {
                "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t" },
     -- Emplacements d'équipement, dans l'ordre de la feuille de personnage.
     EQUIP = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 },
-    JETONS = { 83050, 83051, 83052, 83053, 83054 },
+    JETONS = {},           -- NamdalNode : pas de jetons
     -- Canal de commandes des addons du cœur, et « conteneur » de l'équipement
     -- pour le module (ItemUpgrade::ADDON_EQUIPMENT). Sacs : 0 à 4.
     CANAL = "AzerothCore",

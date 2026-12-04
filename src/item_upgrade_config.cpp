@@ -65,6 +65,30 @@ void ItemUpgradeConfig::Initialize()
     intConfigs[CONFIG_ITEM_UPGRADE_WEAPON_SPEED_MONEY] = sConfigMgr->GetOption<int32>("ItemUpgrade.UpgradeWeaponSpeedMoney", 0);
     if (intConfigs[CONFIG_ITEM_UPGRADE_WEAPON_SPEED_MONEY] < 0 || intConfigs[CONFIG_ITEM_UPGRADE_WEAPON_SPEED_MONEY] > MAX_MONEY_AMOUNT)
         intConfigs[CONFIG_ITEM_UPGRADE_WEAPON_SPEED_MONEY] = 0;
+
+    // Gold prices from the item level (NamdalNode). Negative or absurd values fall back to the defaults.
+    boolConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING] = sConfigMgr->GetOption<bool>("ItemUpgrade.ItemLevelPricing", true);
+    intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MAX_ITEM_LEVEL] = sConfigMgr->GetOption<int32>("ItemUpgrade.ItemLevelPricing.MaxItemLevel", 284);
+    if (intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MAX_ITEM_LEVEL] < 1)
+        intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MAX_ITEM_LEVEL] = 284;
+    intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_STAT_GOLD] = sConfigMgr->GetOption<int32>("ItemUpgrade.ItemLevelPricing.StatGold", 10000);
+    if (intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_STAT_GOLD] < 0 || intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_STAT_GOLD] > MAX_MONEY_AMOUNT / 10000)
+        intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_STAT_GOLD] = 10000;
+    intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_DAMAGE_GOLD] = sConfigMgr->GetOption<int32>("ItemUpgrade.ItemLevelPricing.WeaponDamageGold", 15000);
+    if (intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_DAMAGE_GOLD] < 0 || intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_DAMAGE_GOLD] > MAX_MONEY_AMOUNT / 10000)
+        intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_DAMAGE_GOLD] = 15000;
+    intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_SPEED_GOLD] = sConfigMgr->GetOption<int32>("ItemUpgrade.ItemLevelPricing.WeaponSpeedGold", 15000);
+    if (intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_SPEED_GOLD] < 0 || intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_SPEED_GOLD] > MAX_MONEY_AMOUNT / 10000)
+        intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_SPEED_GOLD] = 15000;
+    intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MIN_COPPER] = sConfigMgr->GetOption<int32>("ItemUpgrade.ItemLevelPricing.MinCopper", 100);
+    if (intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MIN_COPPER] < 0)
+        intConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_MIN_COPPER] = 0;
+    floatConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_EXPONENT] = sConfigMgr->GetOption<float>("ItemUpgrade.ItemLevelPricing.Exponent", 2.0f);
+    if (!(floatConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_EXPONENT] >= 0.0f && floatConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_EXPONENT] <= 10.0f))
+        floatConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_EXPONENT] = 2.0f;
+    floatConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_RANK_GROWTH] = sConfigMgr->GetOption<float>("ItemUpgrade.ItemLevelPricing.RankGrowth", 5.0f);
+    if (!(floatConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_RANK_GROWTH] >= 0.0f && floatConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_RANK_GROWTH] <= 100.0f))
+        floatConfigs[CONFIG_ITEM_UPGRADE_ILVL_PRICING_RANK_GROWTH] = 5.0f;
 }
 
 bool ItemUpgradeConfig::GetBoolConfig(ItemUpgradeBoolConfigs index) const

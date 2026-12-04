@@ -180,7 +180,7 @@ ItemUpgrade.UpgradeWeaponDamagePercents = 5,10,15,20,25
 #        Only takes effect when ItemUpgrade.UpgradeWeaponDamage is 1
 #
 
-ItemUpgrade.UpgradeWeaponDamageToken = 49426
+ItemUpgrade.UpgradeWeaponDamageToken = 0
 
 #
 #    ItemUpgrade.UpgradeWeaponDamageTokenCount
@@ -231,7 +231,7 @@ ItemUpgrade.UpgradeWeaponSpeedPercents = 10,15,20,25,30
 #        Only takes effect when ItemUpgrade.UpgradeWeaponSpeed is 1
 #
 
-ItemUpgrade.UpgradeWeaponSpeedToken = 49426
+ItemUpgrade.UpgradeWeaponSpeedToken = 0
 
 #
 #    ItemUpgrade.UpgradeWeaponSpeedTokenCount
@@ -251,3 +251,71 @@ ItemUpgrade.UpgradeWeaponSpeedTokenCount = 750
 #
 
 ItemUpgrade.UpgradeWeaponSpeedMoney = 30000000
+
+#
+#    ItemUpgrade.ItemLevelPricing  (NamdalNode)
+#        Description: Prices every rank in gold from the item level, instead of the gold in
+#                     mod_item_upgrade_stats_req and ItemUpgrade.UpgradeWeapon*Money.
+#                     All ranks of one stat together cost
+#                         StatGold x (item level / MaxItemLevel) ^ Exponent
+#                     and each rank costs RankGrowth % more than the one before, so that the
+#                     ranks add up to that total. Honor, arena points and items from the
+#                     tables still apply. A row of mod_item_upgrade_stats_req_override for an
+#                     item is used as written.
+#        Default:     1 - Enabled
+#                     0 - Disabled (prices from the tables and the *Money settings)
+#
+
+ItemUpgrade.ItemLevelPricing = 1
+
+#
+#    ItemUpgrade.ItemLevelPricing.MaxItemLevel
+#        Description: The item level that pays the full price. Higher item levels pay the same.
+#        Default:     284 (the highest item level of the game's gear)
+#
+
+ItemUpgrade.ItemLevelPricing.MaxItemLevel = 284
+
+#
+#    ItemUpgrade.ItemLevelPricing.StatGold
+#        Description: Gold for all ranks of one stat together, at MaxItemLevel.
+#        Default:     10000
+#
+
+ItemUpgrade.ItemLevelPricing.StatGold = 10000
+
+#
+#    ItemUpgrade.ItemLevelPricing.WeaponDamageGold
+#    ItemUpgrade.ItemLevelPricing.WeaponSpeedGold
+#        Description: Gold for all weapon damage (speed) ranks together, at MaxItemLevel.
+#        Default:     15000
+#
+
+ItemUpgrade.ItemLevelPricing.WeaponDamageGold = 15000
+ItemUpgrade.ItemLevelPricing.WeaponSpeedGold = 15000
+
+#
+#    ItemUpgrade.ItemLevelPricing.Exponent
+#        Description: How fast the price falls with the item level. 1 = in proportion to the
+#                     item level, 2 = with its square (half the item level, a quarter of the price).
+#        Default:     2.0
+#
+
+ItemUpgrade.ItemLevelPricing.Exponent = 2.0
+
+#
+#    ItemUpgrade.ItemLevelPricing.RankGrowth
+#        Description: How much more each rank costs than the one before, in percent.
+#                     0 = every rank costs the same.
+#        Default:     5.0
+#
+
+ItemUpgrade.ItemLevelPricing.RankGrowth = 5.0
+
+#
+#    ItemUpgrade.ItemLevelPricing.MinCopper
+#        Description: The lowest price of a rank, in copper.
+#        Default:     100 (1 silver)
+#
+
+ItemUpgrade.ItemLevelPricing.MinCopper = 100

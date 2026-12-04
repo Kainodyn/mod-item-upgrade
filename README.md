@@ -4,6 +4,26 @@
 
 An AzerothCore module (WotLK 3.3.5a) that lets players raise the stats of their gear rank by rank, for gold and tokens, in a window.
 
+## NamdalNode branch `classless`
+
+This branch changes two things against `main`:
+
+- **No tokens.** Stat ranks and the weapon damage and speed tracks cost gold only. The five power
+  tokens (83050-83054) are gone from the database, so the client needs no `Item.dbc` patch.
+- **Gold from the item level.** All ranks of one stat together cost
+  `StatGold x (item level / 284) ^ 2`, 10 000 gold at item level 284, and each rank costs 5 % more
+  than the one before. The weapon tracks work the same way from `WeaponDamageGold` and
+  `WeaponSpeedGold`. Everything is set in `mod_item_upgrade.conf` under
+  `ItemUpgrade.ItemLevelPricing`; `ItemUpgrade.ItemLevelPricing = 0` brings back the table prices.
+
+| Item level | Rank 1 | Ranks 1-3 | Rank 20 | All 20 ranks |
+|---|---|---|---|---|
+| 13 (level 10) | 63s | 1g 99s | 1g 60s | 21g |
+| 43 (level 40) | 6g 93s | 21g 85s | 17g 52s | 229g |
+| 115 (level 70 blue) | 49g 59s | 156g | 125g | 1 639g |
+| 187 (level 80 blue) | 131g | 414g | 331g | 4 336g |
+| 284 | 302g | 953g | 764g | 10 000g |
+
 ## Key features
 
 - Up to 20 ranks on 41 stats, bought one by one or several at once.

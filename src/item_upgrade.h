@@ -161,6 +161,13 @@ public:
 
     bool CanApplyUpgradeForItem(const Item* item, const UpgradeStat* upgrade) const;
     const StatRequirementContainer* GetStatRequirements(const UpgradeStat* upgrade, const Item* item) const;
+    // What one rank really costs: the table's requirements, with the gold taken
+    // from the item level when ItemUpgrade.ItemLevelPricing is on (NamdalNode).
+    StatRequirementContainer GetStatCost(const UpgradeStat* upgrade, const Item* item) const;
+    StatRequirementContainer GetWeaponCost(const UpgradeStat* upgrade, const Item* item, bool speedUpgrade) const;
+    // Copper for rank `rank` of `maxRank` on this item, when all ranks together
+    // cost `goldAtMaxItemLevel` gold at ItemUpgrade.ItemLevelPricing.MaxItemLevel.
+    uint32 CalculateItemLevelPrice(const Item* item, uint16 rank, uint16 maxRank, uint32 goldAtMaxItemLevel) const;
     bool MeetsRequirement(const Player* player, const UpgradeStat* upgradeStat, const Item* item) const;
     void TakeRequirements(Player* player, const UpgradeStat* upgradeStat, const Item* item);
     bool HandlePurchaseRank(Player* player, Item* item, const UpgradeStat* upgrade);
@@ -314,7 +321,9 @@ public:
         std::map<uint32, uint64> items;
         bool invalid = false;
     };
-    TotalCost SumRequirements(const std::vector<const StatRequirementContainer*>& parts) const;
+    TotalCost SumRequirements(const std::vector<StatRequirementContainer>& parts) const;
+    StatRequirementContainer PriceByItemLevel(const StatRequirementContainer* base, const Item* item, uint32 statId,
+        uint16 rank, uint16 maxRank, uint32 goldAtMaxItemLevel) const;
     bool MeetsCost(const Player* player, const TotalCost& cost) const;
     void TakeCost(Player* player, const TotalCost& cost);
     bool HandlePurchaseWeaponUpgrade(Player* player, Item* item, const UpgradeStat* upgrade, bool speedUpgrade);

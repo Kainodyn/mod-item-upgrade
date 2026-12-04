@@ -51,13 +51,13 @@ namespace
         return iu->FindNextWeaponUpgradeStat(ranks, current->statModPct);
     }
 
-    std::string EncodeCost(const ItemUpgrade* iu, const ItemUpgrade::StatRequirementContainer* reqs)
+    std::string EncodeCost(const ItemUpgrade* iu, const ItemUpgrade::StatRequirementContainer& reqs)
     {
-        if (iu->EmptyRequirements(reqs))
+        if (iu->EmptyRequirements(&reqs))
             return "-";
 
         std::string encoded;
-        for (const ItemUpgrade::UpgradeStatReq& req : *reqs)
+        for (const ItemUpgrade::UpgradeStatReq& req : reqs)
         {
             if (req.reqType == ItemUpgrade::REQ_TYPE_NONE)
                 continue;
@@ -153,7 +153,7 @@ std::vector<std::string> ItemUpgrade::DescribeItemForAddon(Player* player, Item*
                 next ? Pct(next->statModPct) : "-1",
                 next && !CanApplyUpgradeForItem(item, next) ? 1 : 0,
                 current && !CanApplyUpgradeForItem(item, current) ? 1 : 0,
-                next ? EncodeCost(this, GetStatRequirements(next, item)) : "-"));
+                next ? EncodeCost(this, GetStatCost(next, item)) : "-"));
         }
     }
 
@@ -177,7 +177,7 @@ std::vector<std::string> ItemUpgrade::DescribeItemForAddon(Player* player, Item*
             FormatFloat(dmg.first, 0), FormatFloat(dmg.second, 0),
             FormatFloat(cur.first, 0), FormatFloat(cur.second, 0),
             next ? FormatFloat(nxt.first, 0) : "-1", next ? FormatFloat(nxt.second, 0) : "-1",
-            next ? EncodeCost(this, &weaponUpgradeReqs) : "-"));
+            next ? EncodeCost(this, GetWeaponCost(next, item, false)) : "-"));
     }
 
     if (speed)
@@ -191,7 +191,7 @@ std::vector<std::string> ItemUpgrade::DescribeItemForAddon(Player* player, Item*
             current ? Pct(current->statModPct) : "0", next ? Pct(next->statModPct) : "-1",
             baseDelay, current ? CalculatePctDecrease(baseDelay, current->statModPct) : baseDelay,
             next ? int64(CalculatePctDecrease(baseDelay, next->statModPct)) : int64(-1),
-            next ? EncodeCost(this, &weaponSpeedUpgradeReqs) : "-"));
+            next ? EncodeCost(this, GetWeaponCost(next, item, true)) : "-"));
     }
 
     lines.push_back("#END");
@@ -205,7 +205,7 @@ uint32 ItemUpgrade::UpgradeForAddon(Player* player, Item* item, const std::vecto
 
     // Every target is checked before anything is taken or written.
     std::vector<const UpgradeStat*> statUpgrades;
-    std::vector<const StatRequirementContainer*> costs;
+    std::vector<StatRequirementContainer> costs;
     if (!statTypes.empty())
     {
         if (!CanUpgradeStats(this, player, item))
@@ -223,7 +223,7 @@ uint32 ItemUpgrade::UpgradeForAddon(Player* player, Item* item, const std::vecto
                 return IU_TEXT_UNAVAILABLE;
 
             statUpgrades.push_back(next);
-            costs.push_back(GetStatRequirements(next, item));
+            costs.push_back(GetStatCost(next, item));
         }
     }
 
@@ -237,7 +237,7 @@ uint32 ItemUpgrade::UpgradeForAddon(Player* player, Item* item, const std::vecto
         if (!damageUpgrade)
             return IU_TEXT_UNAVAILABLE;
 
-        costs.push_back(&weaponUpgradeReqs);
+        costs.push_back(GetWeaponCost(damageUpgrade, item, false));
     }
 
     const UpgradeStat* speedUpgrade = nullptr;
@@ -250,7 +250,7 @@ uint32 ItemUpgrade::UpgradeForAddon(Player* player, Item* item, const std::vecto
         if (!speedUpgrade)
             return IU_TEXT_UNAVAILABLE;
 
-        costs.push_back(&weaponSpeedUpgradeReqs);
+        costs.push_back(GetWeaponCost(speedUpgrade, item, true));
     }
 
     TotalCost total = SumRequirements(costs);

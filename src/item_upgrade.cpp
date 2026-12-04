@@ -2,6 +2,7 @@
  * Credits: silviu20092
  */
 
+#include <algorithm>
 #include <numeric>
 #include <iomanip>
 #include <cmath>
@@ -956,7 +957,8 @@ bool ItemUpgrade::MeetsRequirement(const Player* player, const UpgradeStatReq& r
 
 bool ItemUpgrade::MeetsRequirement(const Player* player, const UpgradeStat* upgradeStat, const Item* item) const
 {
-    return MeetsRequirement(player, GetStatRequirements(upgradeStat, item));
+    StatRequirementContainer cost = GetStatCost(upgradeStat, item);
+    return MeetsRequirement(player, &cost);
 }
 
 bool ItemUpgrade::MeetsRequirement(const Player* player, const StatRequirementContainer* reqs) const
@@ -973,7 +975,8 @@ bool ItemUpgrade::MeetsRequirement(const Player* player, const StatRequirementCo
 
 void ItemUpgrade::TakeRequirements(Player* player, const UpgradeStat* upgradeStat, const Item* item)
 {
-    TakeRequirements(player, GetStatRequirements(upgradeStat, item));
+    StatRequirementContainer cost = GetStatCost(upgradeStat, item);
+    TakeRequirements(player, &cost);
 }
 
 void ItemUpgrade::TakeRequirements(Player* player, const StatRequirementContainer* reqs)
@@ -1018,15 +1021,15 @@ void ItemUpgrade::CreateUpgradesPctMap()
         upgradesPctMap[ustat.statModPct].push_back(&ustat);
 }
 
-ItemUpgrade::TotalCost ItemUpgrade::SumRequirements(const std::vector<const StatRequirementContainer*>& parts) const
+ItemUpgrade::TotalCost ItemUpgrade::SumRequirements(const std::vector<StatRequirementContainer>& parts) const
 {
     TotalCost total;
-    for (const StatRequirementContainer* ureq : parts)
+    for (const StatRequirementContainer& ureq : parts)
     {
-        if (EmptyRequirements(ureq))
+        if (EmptyRequirements(&ureq))
             continue;
 
-        for (const UpgradeStatReq& statReq : *ureq)
+        for (const UpgradeStatReq& statReq : ureq)
         {
             switch (statReq.reqType)
             {
@@ -1885,6 +1888,80 @@ const ItemUpgrade::StatRequirementContainer* ItemUpgrade::GetStatRequirements(co
         return &baseStatRequirements.at(upgrade->statId);
 
     return nullptr;
+}
+
+uint32 ItemUpgrade::CalculateItemLevelPrice(const Item* item, uint16 rank, uint16 maxRank, uint32 goldAtMaxItemLevel) const
+{
+    if (!item || rank == 0 || maxRank == 0 || rank > maxRank || goldAtMaxItemLevel == 0)
+        return 0;
+
+    constexpr double COPPER_PER_GOLD = 10000.0;
+    constexpr double COPPER_PER_SILVER = 100.0;
+
+    // All ranks together: goldAtMaxItemLevel x (item level / max item level) ^ exponent.
+    double maxItemLevel = double(std::max<int32>(1, GetIntConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING_MAX_ITEM_LEVEL)));
+    double itemLevel = std::clamp(double(item->GetTemplate()->ItemLevel), 1.0, maxItemLevel);
+    double total = double(goldAtMaxItemLevel) * COPPER_PER_GOLD * std::pow(itemLevel / maxItemLevel, double(GetFloatConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING_EXPONENT)));
+
+    // Each rank costs RankGrowth % more than the one before, and the ranks add up to the total.
+    double growth = 1.0 + double(GetFloatConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING_RANK_GROWTH)) / 100.0;
+    double share = 1.0 / maxRank;
+    if (growth > 1.000001)
+        share = std::pow(growth, rank - 1) * (growth - 1.0) / (std::pow(growth, maxRank) - 1.0);
+
+    // Readable amounts: whole gold from 100 gold, whole silver from 1 gold.
+    double price = total * share;
+    if (price >= 100.0 * COPPER_PER_GOLD)
+        price = std::round(price / COPPER_PER_GOLD) * COPPER_PER_GOLD;
+    else if (price >= COPPER_PER_GOLD)
+        price = std::round(price / COPPER_PER_SILVER) * COPPER_PER_SILVER;
+    else
+        price = std::round(price);
+
+    price = std::max(price, double(GetIntConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING_MIN_COPPER)));
+    return uint32(std::min(price, double(MAX_MONEY_AMOUNT)));
+}
+
+ItemUpgrade::StatRequirementContainer ItemUpgrade::PriceByItemLevel(const StatRequirementContainer* base, const Item* item, uint32 statId,
+    uint16 rank, uint16 maxRank, uint32 goldAtMaxItemLevel) const
+{
+    // Honor, arena points and items from the tables stay; the gold is replaced.
+    StatRequirementContainer cost;
+    if (base)
+        for (const UpgradeStatReq& req : *base)
+            if (req.reqType != REQ_TYPE_COPPER && req.reqType != REQ_TYPE_NONE)
+                cost.push_back(req);
+
+    if (uint32 copper = CalculateItemLevelPrice(item, rank, maxRank, goldAtMaxItemLevel))
+        cost.push_back(UpgradeStatReq(statId, REQ_TYPE_COPPER, float(copper)));
+
+    return cost;
+}
+
+ItemUpgrade::StatRequirementContainer ItemUpgrade::GetStatCost(const UpgradeStat* upgrade, const Item* item) const
+{
+    const StatRequirementContainer* base = GetStatRequirements(upgrade, item);
+    if (!GetBoolConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING))
+        return base ? *base : StatRequirementContainer();
+
+    // A row of mod_item_upgrade_stats_req_override for this item is used as written.
+    auto overrides = overrideStatRequirements.find(item->GetEntry());
+    if (overrides != overrideStatRequirements.end() && overrides->second.find(upgrade->statId) != overrides->second.end())
+        return *base;
+
+    return PriceByItemLevel(base, item, upgrade->statId, upgrade->statRank, MaxRankForStat(upgrade->statType),
+        uint32(GetIntConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING_STAT_GOLD)));
+}
+
+ItemUpgrade::StatRequirementContainer ItemUpgrade::GetWeaponCost(const UpgradeStat* upgrade, const Item* item, bool speedUpgrade) const
+{
+    const StatRequirementContainer& base = speedUpgrade ? weaponSpeedUpgradeReqs : weaponUpgradeReqs;
+    if (!GetBoolConfig(CONFIG_ITEM_UPGRADE_ILVL_PRICING))
+        return base;
+
+    const UpgradeStatContainer& ranks = speedUpgrade ? weaponSpeedUpgradeStats : weaponUpgradeStats;
+    uint32 gold = uint32(GetIntConfig(speedUpgrade ? CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_SPEED_GOLD : CONFIG_ITEM_UPGRADE_ILVL_PRICING_WEAPON_DAMAGE_GOLD));
+    return PriceByItemLevel(&base, item, upgrade->statId, upgrade->statRank, uint16(ranks.size()), gold);
 }
 
 bool ItemUpgrade::EmptyRequirements(const StatRequirementContainer* reqs) const

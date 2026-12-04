@@ -37,6 +37,8 @@ SET @PCT_PER_RANK := 5;
 
 -- Price of one rank, in GOLD, the same for every rank.
 -- Papota value: 350, so 7 000 gold to take one stat to rank 20.
+-- NamdalNode: only used with ItemUpgrade.ItemLevelPricing = 0; otherwise the
+-- module prices each rank from the item level and ignores this gold.
 SET @GOLD_PER_RANK := 350;
 
 -- --- 1. The upgradeable stats -----------------------------------------------
@@ -114,12 +116,8 @@ SELECT n FROM series;
 
 DROP TEMPORARY TABLE IF EXISTS tmp_tokens;
 CREATE TEMPORARY TABLE tmp_tokens (rank_min INT, rank_max INT, item INT);
-INSERT INTO tmp_tokens (rank_min, rank_max, item) VALUES
-  ( 4,  7, 83050),   -- Shard of Power    : 1, 2, 3 then 4
-  ( 8, 11, 83051),   -- Fragment of Power : 1, 2, 3 then 4
-  (12, 15, 83052),   -- Core of Power     : 1, 2, 3 then 4
-  (16, 19, 83053),   -- Gem of Power      : 1, 2, 3 then 4
-  (20, 20, 83054);   -- Crown of Power    : 1
+-- NamdalNode: no tokens. Every rank costs gold only, priced from the item level
+-- by the module (ItemUpgrade.ItemLevelPricing in mod_item_upgrade.conf).
 
 -- --- 4. Putting purchased upgrades aside ------------------------------------
 -- The scale is about to be destroyed and rebuilt. First we note, for every
