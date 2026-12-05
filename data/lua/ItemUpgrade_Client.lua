@@ -672,7 +672,9 @@ function H.InfobulleLigne(proprio, d)
         if d.refuse then
             GameTooltip:AddLine(L.refuse, 1, 0.3, 0.3)
         else
-            GameTooltip:AddLine(L.aideLigne, 0.7, 0.7, 0.7)
+            -- la page Progression n'a pas de +/- : la jauge se tire
+            local aide = S.fui and L.aideLigne:gsub("%+/%-, ", "") or L.aideLigne
+            GameTooltip:AddLine(aide, 0.7, 0.7, 0.7)
         end
     elseif d.rang >= d.max then
         GameTooltip:AddLine(d.texteActuel .. "  ·  " .. L.rangMax, 1, 1, 1)
@@ -1383,8 +1385,8 @@ end
 --   boutons  rouges, 28 de haut : Améliorer à (-9, 7), Annuler à sa gauche,
 --            Tout sélectionner à la place de « Tout créer » (-362, 7)
 -- Un objet se choisit dans la liste (sa place est celle de la ligne) ou se
--- dépose sur la fiche. La jauge fait 140 et non 160 : à 160, le nom d'une
--- statistique n'aurait que 121 de place dans la fiche.
+-- dépose sur la fiche. La jauge fait 170 (NamdalNode, 2026-12-05 : plus
+-- longue pour la tirer), le nom d'une statistique garde 111 de place.
 local NC = {
     page = { 3, -21 },
     liste = { 5, -72, 304, bas = 5 },
@@ -1401,7 +1403,7 @@ local NC = {
     resultat = { 28, -28, 47, icone = 53, contour = 68, lueur = 66 },
     nom = { 14, 17, 250 }, sous = { 0, -4 },
     lignes = { 20, -87, -20, ecart = 10, message = -40 },
-    stat = { h = 30, ecart = 3, case = 26, nomX = 30, nomL = 141, barre = { 140, 29, -3 }, detail = -1 },
+    stat = { h = 30, ecart = 3, case = 26, nomX = 30, nomL = 111, barre = { 170, 29, -3 }, detail = -1 },
     cout = { 28, 16, 304, etiquette = 20, argent = 18, emplacement = { 180, 50 }, ecart = 5,
              bouton = 39, nomX = 46, nomTaille = { 108, 36 } },
     boutons = { droite = { -9, 7 }, tout = { -362, 7 }, h = 28, l = 80, marge = 30, ecart = -4 },
@@ -2216,7 +2218,6 @@ function FUI.ConstruireFiche(p, niveau)
     local carte = fiche:CreateTexture(nil, "BACKGROUND")
     K.SetAtlas(carte, NC.carte, true)
     carte:SetAllPoints(fiche)
-    if K.DessinCarte then K.DessinCarte(fiche, "Blacksmithing", "BORDER") end
     local bord = K.AtlasEtire(fiche, "common-insideframe", "BORDER")
     bord.rect:SetAllPoints(fiche)
     -- toute la fiche accepte le dépôt d'un objet
@@ -2475,6 +2476,28 @@ function FUI.Ligne(k)
     barre.texte:SetPoint("RIGHT", barre, "RIGHT", 0, 0)
     barre.texte:SetJustifyH("CENTER")
     l.barre = barre
+    -- La jauge se tire (NamdalNode) : le rang sous le curseur devient le rang
+    -- visé ; la molette en ajoute ou en retire un.
+    local function viser()
+        local d = l.donnee
+        if not d or not H.Choisissable(d) then return end
+        local gauche, largeur = barre:GetLeft(), barre:GetWidth()
+        if not gauche or largeur <= 0 then return end
+        local x = GetCursorPosition() / barre:GetEffectiveScale()
+        local rang = math.floor((x - gauche) / largeur * d.max + 0.5)
+        H.Fixer(d.cle, rang - d.rang)
+    end
+    barre:EnableMouse(true)
+    barre:SetScript("OnMouseDown", function(self, bouton)
+        if bouton == "LeftButton" then self.tire = true; viser() end
+    end)
+    barre:SetScript("OnMouseUp", function(self) self.tire = false end)
+    barre:SetScript("OnHide", function(self) self.tire = false end)
+    barre:SetScript("OnUpdate", function(self) if self.tire then viser() end end)
+    barre:EnableMouseWheel(true)
+    barre:SetScript("OnMouseWheel", function(_, sens)
+        if l.donnee then H.Fixer(l.donnee.cle, nil, sens > 0 and 1 or -1) end
+    end)
     -- le nom et, dessous, le détail
     l.nom = l:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     l.nom:SetJustifyH("LEFT")
@@ -2506,6 +2529,8 @@ function FUI.Ligne(k)
         c:SetScript("OnEnter", entrer)
         c:SetScript("OnLeave", sortir)
     end
+    barre:SetScript("OnEnter", entrer)
+    barre:SetScript("OnLeave", sortir)
     return l
 end
 
@@ -2994,11 +3019,6 @@ if not (Progression and Progression.Ajouter) and H.Hote() then
         for nom, e in pairs(decoupes or {}) do K.decoupes[nom] = traduire(nom, e) end
     end
 
-    -- le dessin d'un métier sur la carte d'une fiche (DragonUI : ses cartes
-    -- sont un parchemin commun et un dessin par métier)
-    function K.DessinCarte(cadre, metier, calque)
-        if DUI and HOTE.CardDrawing then return HOTE.CardDrawing(cadre, metier, calque) end
-    end
 
     K.AjouterArt({
         ["!ui-frame-metal-edgeleft"] = { "interface\\ForeverUI\\framegeneral\\uiframemetalvertical2xc60", 0.001953, 0.373047, 0, 1, 95, 128 },
