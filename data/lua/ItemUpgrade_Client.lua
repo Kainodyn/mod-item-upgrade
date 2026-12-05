@@ -162,6 +162,11 @@ local RC = {
     ONGLET_ICONE = "Interface\\ForeverUI\\tabicons\\trade_blacksmithing",
     -- le portrait de la fenêtre Progression, si ce module la crée
     PORTRAIT = "Interface\\ItemUpgrade\\legacy-up-c60-masque",
+    -- Sous DragonUI (NamdalNode) : ni l'archive de ForeverUI ni celle du
+    -- module ; l'icône d'origine de la forge sert d'onglet et de portrait
+    -- (rond, par SetPortraitToTexture).
+    ONGLET_ICONE_DUI = "Interface\\Icons\\Trade_BlackSmithing",
+    PORTRAIT_DUI = "Interface\\Icons\\Trade_BlackSmithing",
     EMPLACEMENT_ROND = "Interface\\PaperDoll\\UI-Backpack-EmptySlot",
     -- Objets des sacs que la liste montre : ceux qui s'équipent, sauf chemise,
     -- tabard, sacs et munitions (comme la bande d'équipement, RC.EQUIP).
@@ -2211,6 +2216,7 @@ function FUI.ConstruireFiche(p, niveau)
     local carte = fiche:CreateTexture(nil, "BACKGROUND")
     K.SetAtlas(carte, NC.carte, true)
     carte:SetAllPoints(fiche)
+    if K.DessinCarte then K.DessinCarte(fiche, "Blacksmithing", "BORDER") end
     local bord = K.AtlasEtire(fiche, "common-insideframe", "BORDER")
     bord.rect:SetAllPoints(fiche)
     -- toute la fiche accepte le dépôt d'un objet
@@ -2397,8 +2403,13 @@ function FUI.Remplir(t, part, largeur)
     if part * largeur < 1 then
         t:Hide()
     else
-        t:SetTexture(J.fichier)
-        t:SetTexCoord(0, part, 0, 1)
+        if J.e then
+            t:SetTexture(J.e[1])
+            t:SetTexCoord(J.e[2], J.e[2] + (J.e[3] - J.e[2]) * part, J.e[4], J.e[5])
+        else
+            t:SetTexture(J.fichier)
+            t:SetTexCoord(0, part, 0, 1)
+        end
         t:SetWidth(largeur * part)
         t:SetHeight(J.remplissage)
         t:Show()
@@ -2859,9 +2870,26 @@ end
 --   P.Ouvrir(cle), P.Basculer(cle), P.Fermer(), P.Montree(cle).
 --   P.Kit : la trousse de dessin écrite ici (voir plus bas) ; une page y
 --     ajoute les coordonnées de ses propres éléments par K.AjouterArt.
-if not (Progression and Progression.Ajouter) and ForeverUI and ForeverUI.AddMicroButton then
+-- L'HÔTE DE LA FENÊTRE (NamdalNode) : ForeverUI s'il est là ; sinon DragonUI
+-- (fork Kainodyn, branche classless), qui prête sa micro-barre et ses feuilles
+-- d'interface par DragonUI.ProgressionHost (modules/progression_host.lua), à
+-- la même forme que ForeverUI (AddMicroButton, UpdateMicro). Ses feuilles ne
+-- sont pas celles de ForeverUI : K.AjouterArt traduit chaque élément par son
+-- équivalent (DUI_NOMS, plus bas), et ce qui n'en a pas reste vide.
+function H.Hote()
+    if ForeverUI and ForeverUI.AddMicroButton then return ForeverUI end
+    return DragonUI and DragonUI.ProgressionHost or nil
+end
+
+function H.SousDragonUI()
+    return H.Hote() ~= nil and H.Hote() == (DragonUI and DragonUI.ProgressionHost)
+end
+
+if not (Progression and Progression.Ajouter) and H.Hote() then
     Progression = {}
     local P = Progression
+    local HOTE = H.Hote()
+    local DUI = H.SousDragonUI()
     local SEP = string.char(92)
     local ART = "Interface" .. SEP .. "ForeverUI" .. SEP
     local BOUTON = "ProgressionMicroButton"
@@ -2872,6 +2900,8 @@ if not (Progression and Progression.Ajouter) and ForeverUI and ForeverUI.AddMicr
         -- 256 x 512), posée en 45 x 62
         portrait = { 45, 62, x = 2, y = 10, coords = { 0, 0.773438, 0, 0.533203 } },
         disque = { 58, x = -3, y = 7, fichier = ART .. "characterframe" .. SEP .. "tempportraitalphamask" },
+        -- le même masque, celui du client (DragonUI)
+        disqueDUI = "Interface" .. SEP .. "CharacterFrame" .. SEP .. "TempPortraitAlphaMask",
         roche = { fichier = "interface" .. SEP .. "ForeverUI" .. SEP .. "framegeneral" .. SEP .. "ui-background-rock", 2, -21, -2, 2 },
         stries = { 43, x = 6, y = -21, x2 = -2 },
         metal = {
@@ -2903,9 +2933,71 @@ if not (Progression and Progression.Ajouter) and ForeverUI and ForeverUI.AddMicr
     local K = { art = {}, decoupes = {} }
     P.Kit = K
 
+    -- SOUS DragonUI : le nom de l'élément équivalent dans ses atlas (le kit
+    -- Forever et celui des métiers), false pour un élément sans équivalent ;
+    -- un nom absent garde le sien. La taille et les découpes restent celles
+    -- d'ici : seuls le fichier et les coordonnées changent.
+    local DUI_NOMS = {
+        ["_ui-frame-toptilestreaks"] = false,
+        ["ui-frame-portraitmetal-cornertopleft"] = "portrait-corner",
+        ["common-sidetab"] = "sidetab", ["common-sidetab-hover"] = "sidetab-hover",
+        ["common-sidetab-selected"] = "sidetab-selected",
+        ["common-stat-bar-bg"] = "rankbar-bg",
+        ["common-insideframe"] = "insideframe",
+        ["common-button-list-collapseexpand"] = "header",
+        ["common-button-list-minus"] = "header-minus", ["common-button-list-plus"] = "header-plus",
+        ["!minimal-scrollbar-track-middle-c60"] = "!minimal-scrollbar-track-middle",
+        ["minimal-scrollbar-track-top-c60"] = "minimal-scrollbar-track-top",
+        ["minimal-scrollbar-track-bottom-c60"] = "minimal-scrollbar-track-bottom",
+        ["minimal-scrollbar-thumb-top-c60"] = "minimal-scrollbar-small-thumb-top",
+        ["minimal-scrollbar-thumb-middle-c60"] = "minimal-scrollbar-small-thumb-middle",
+        ["minimal-scrollbar-arrow-top-c60"] = "minimal-scrollbar-arrow-top",
+        ["minimal-scrollbar-arrow-top-over-c60"] = "minimal-scrollbar-arrow-top-over",
+        ["minimal-scrollbar-arrow-bottom-c60"] = "minimal-scrollbar-arrow-bottom",
+        ["minimal-scrollbar-arrow-bottom-over-c60"] = "minimal-scrollbar-arrow-bottom-over",
+        ["auctionhouse-itemicon-border-gray"] = "ring-gray", ["auctionhouse-itemicon-border-white"] = "ring-gray",
+        ["auctionhouse-itemicon-border-color"] = "ring-gray", ["auctionhouse-itemicon-border-green"] = "ring-green",
+        ["auctionhouse-itemicon-border-blue"] = "ring-blue", ["auctionhouse-itemicon-border-account"] = "ring-blue",
+        ["auctionhouse-itemicon-border-purple"] = "ring-purple", ["auctionhouse-itemicon-border-orange"] = "ring-orange",
+        ["auctionhouse-itemicon-border-artifact"] = "ring-orange",
+        ["charactercreate-customize-dropdown-linemouseover-side"] = false,
+        ["charactercreate-customize-dropdown-linemouseover-middle"] = "options_list_hover",
+        ["profession-background-card-blacksmithing"] = "card-base",
+        ["profession-background-overview"] = "bg-overview",
+        ["profession-background-template2"] = "bg-crafting",
+        ["professions-background-summarylist"] = false,
+        ["professions-skillbar-bg"] = "rankbar-bg", ["professions-skillbar-frame"] = "rankbar-border",
+        ["professions-slot-bg"] = false,
+        ["professions-slot-frame"] = "slot-frame", ["professions-slot-frame-blue"] = "slot-frame-blue",
+        ["professions-slot-frame-epic"] = "slot-frame-epic", ["professions-slot-frame-green"] = "slot-frame-green",
+        ["professions-slot-frame-legendary"] = "slot-frame-legendary",
+        ["professions_recipe_active"] = "recipe-active", ["professions_recipe_hover"] = "recipe-hover",
+        ["skillbar_fill_flipbook_blacksmithing"] = "rankbar-fill-Blacksmithing",
+        ["skillbar_fill_flipbook_defaultblue"] = "rankbar-fill",
+        ["skillbar_flare_blacksmithing"] = "rankbar-flare-Blacksmithing",
+    }
+
+    -- l'élément tel que l'hôte le dessine (nil : rien à dessiner)
+    local function traduire(nom, e)
+        if not DUI then return e end
+        local cible = DUI_NOMS[nom]
+        if cible == false then return nil end
+        local d = HOTE.Atlas(cible or nom)
+        if not d then return nil end
+        local t = { d[1], d[2], d[3], d[4], d[5] }
+        for i = 6, table.maxn(e) do t[i] = e[i] end
+        return t
+    end
+
     function K.AjouterArt(art, decoupes)
-        for nom, e in pairs(art or {}) do K.art[nom] = e end
-        for nom, e in pairs(decoupes or {}) do K.decoupes[nom] = e end
+        for nom, e in pairs(art or {}) do K.art[nom] = traduire(nom, e) end
+        for nom, e in pairs(decoupes or {}) do K.decoupes[nom] = traduire(nom, e) end
+    end
+
+    -- le dessin d'un métier sur la carte d'une fiche (DragonUI : ses cartes
+    -- sont un parchemin commun et un dessin par métier)
+    function K.DessinCarte(cadre, metier, calque)
+        if DUI and HOTE.CardDrawing then return HOTE.CardDrawing(cadre, metier, calque) end
     end
 
     K.AjouterArt({
@@ -2933,6 +3025,8 @@ if not (Progression and Progression.Ajouter) and ForeverUI and ForeverUI.AddMicr
     -- découpée à 10, 29 de haut, remplissage bleu de 15
     K.Jauge = { fond = "common-stat-bar-bg", coin = 10, hauteur = 29, remplissage = 15,
         fichier = ART .. "Bars" .. SEP .. "statbarfillblue" }
+    -- sous DragonUI, le remplissage bleu de ses barres de métier (un élément d'atlas)
+    if DUI then K.Jauge.e = HOTE.Atlas("rankbar-fill") end
 
     function K.AtlasEntry(nom)
         return K.art[nom]
@@ -3263,8 +3357,14 @@ if not (Progression and Progression.Ajouter) and ForeverUI and ForeverUI.AddMicr
     local function habiller(f, portrait)
         local R = N.roche
         local roche = f:CreateTexture(nil, "BACKGROUND")
-        roche:SetTexture(R.fichier, true)
-        if roche.SetHorizTile then
+        if DUI then
+            -- DragonUI n'a pas la roche : la couleur de fond de ses fenêtres
+            local c = HOTE.PanelColor and HOTE.PanelColor() or { 0.12, 0.12, 0.13, 0.93 }
+            roche:SetTexture(c[1], c[2], c[3], c[4] or 1)
+        else
+            roche:SetTexture(R.fichier, true)
+        end
+        if not DUI and roche.SetHorizTile then
             roche:SetHorizTile(true)
             roche:SetVertTile(true)
         end
@@ -3318,8 +3418,17 @@ if not (Progression and Progression.Ajouter) and ForeverUI and ForeverUI.AddMicr
         image:SetTexCoord(Pt.coords[1], Pt.coords[2], Pt.coords[3], Pt.coords[4])
         -- le fond noir du cercle, sous le portrait (même cadre, calque inférieur)
         local D = N.disque
+        if DUI then
+            -- une icône d'origine, rendue ronde par le client, dans le cercle
+            image:ClearAllPoints()
+            image:SetWidth(D[1] - 4)
+            image:SetHeight(D[1] - 4)
+            image:SetPoint("CENTER", f, "TOPLEFT", D.x + D[1] / 2, D.y - D[1] / 2)
+            image:SetTexCoord(0, 1, 0, 1)
+            SetPortraitToTexture(image, portrait)
+        end
         local disque = cadrePortrait:CreateTexture(nil, "ARTWORK")
-        disque:SetTexture(D.fichier)
+        disque:SetTexture(DUI and N.disqueDUI or D.fichier)
         disque:SetVertexColor(0, 0, 0, 1)
         disque:SetWidth(D[1])
         disque:SetHeight(D[1])
@@ -3351,10 +3460,10 @@ if not (Progression and Progression.Ajouter) and ForeverUI and ForeverUI.AddMicr
     }
     majMicro = function()
         if #P.ordre > 0 then
-            ForeverUI.AddMicroButton(MICRO)
+            HOTE.AddMicroButton(MICRO)
         end
-        if ForeverUI.UpdateMicro then
-            ForeverUI.UpdateMicro(BOUTON, (P.fenetre and P.fenetre:IsShown()) and true or false)
+        if HOTE.UpdateMicro then
+            HOTE.UpdateMicro(BOUTON, (P.fenetre and P.fenetre:IsShown()) and true or false)
         end
     end
 
@@ -3670,9 +3779,10 @@ end
 if Progression and Progression.Ajouter and Progression.Kit then
     Progression.Kit.AjouterArt(FUI.ART, FUI.DECOUPES)
     S.fui = Progression.Ajouter({
-        cle = RC.CLE, ordre = RC.ORDRE, icone = RC.ONGLET_ICONE,
+        cle = RC.CLE, ordre = RC.ORDRE, icone = H.SousDragonUI() and RC.ONGLET_ICONE_DUI or RC.ONGLET_ICONE,
         titre = function() return L.titre end,
-        nomFenetre = function() return L.progression end, portrait = RC.PORTRAIT,
+        nomFenetre = function() return L.progression end,
+        portrait = H.SousDragonUI() and RC.PORTRAIT_DUI or RC.PORTRAIT,
         construire = FUI.Construire,
     })
 end

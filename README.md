@@ -6,7 +6,7 @@ An AzerothCore module (WotLK 3.3.5a) that lets players raise the stats of their 
 
 ## NamdalNode branch `classless`
 
-This branch changes two things against `main`:
+This branch changes these things against `main`:
 
 - **No tokens.** Stat ranks and the weapon damage and speed tracks cost gold only. The five power
   tokens (83050-83054) are gone from the database, so the client needs no `Item.dbc` patch.
@@ -22,6 +22,10 @@ This branch changes two things against `main`:
 - **Several ranks in one purchase.** Each line of the window has +/-, the mouse wheel and a bar to
   drag; the cost shown is the sum of the chosen ranks, and the server takes them all or none
   (`.item_upgrade upgrade ... 7:5,dmg:2`, lines `#RANKS` in `item_upgrade_addon.cpp`).
+- **DragonUI as host.** Without ForeverUI, the Progression window is hosted by DragonUI
+  (`Kainodyn/DragonUI`, branch `classless`, `DragonUI.ProgressionHost`): a Progression button in its
+  micro menu, and each ForeverUI art piece drawn with DragonUI's equivalent (`DUI_NOMS` in
+  `ItemUpgrade_Client.lua`). Without either host, the old window and minimap button remain.
 
 | Item level | Rank 1 | Ranks 1-3 | Rank 20 | All 20 ranks |
 |---|---|---|---|---|
